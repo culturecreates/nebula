@@ -35,6 +35,13 @@ class Rack::Attack
     req.get? && req.path =~ %r{\A/(en|fr)?/?dereference/card\z} && req.get_header("HTTP_TURBO_FRAME").blank?
   end
 
+  # Reject Meta's AI-training crawler on every path. It ignores robots.txt
+  # (it requested the disallowed /dereference/card URLs on 2026-11-28).
+  # Meta's other crawlers, such as meta-webindexer, are not blocked.
+  blocklist("meta_externalagent") do |req|
+    req.user_agent.to_s.downcase.include?("meta-externalagent")
+  end
+
   # General ceiling on all requests.
   # (~1/sec sustained, generous enough for scripted/automated dereferencing
   # of entity URIs, but stops broad floods).
@@ -113,15 +120,16 @@ Rack::Attack.throttled_responder = lambda do |request|
   end
 end
 
-# Same cheap plain-text style for blocklisted requests. A card request without
-# a turbo frame gets the same 403 the controller would send. A query/show
+# Same cheap plain-text style for blocklisted requests. A blocked crawler, or a
+# card request without a turbo frame (the same 403 the controller would send),
+# gets a 403. A query/show
 # request without sparql= gets a 400 rather than Rack::Attack's default 403:
 # the request is malformed, not forbidden.
 Rack::Attack.blocklisted_responder = lambda do |request|
-  if request.env["rack.attack.matched"] == "dereference_card/not_turbo_frame"
-    [403, { "Content-Type" => "text/plain" }, ["Forbidden\n"]]
-  else
+  if request.env["rack.attack.matched"] == "query_show/missing_sparql"
     [400, { "Content-Type" => "text/plain" }, ["Missing required parameter: sparql\n"]]
+  else
+    [403, { "Content-Type" => "text/plain" }, ["Forbidden\n"]]
   end
 end
 
