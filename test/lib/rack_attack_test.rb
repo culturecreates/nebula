@@ -253,3 +253,36 @@ class LogUserAgentTest < ActiveSupport::TestCase
     assert_match 'User-Agent: "Mozilla/5.0 (compatible; TestBot/1.0)"', io.string
   end
 end
+
+class RackAttackMetaExternalagentBlocklistTest < ActiveSupport::TestCase
+  setup do
+    @app = Rack::Attack.new(->(_env) { [200, {}, ["ok"]] })
+    RackAttackBlocklistLog.reset!
+  end
+
+  def call(path, user_agent)
+    @app.call(Rack::MockRequest.env_for(path, "REMOTE_ADDR" => "57.141.0.1", "HTTP_USER_AGENT" => user_agent))
+  end
+
+  META_EXTERNALAGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 " \
+                       "(compatible; meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))"
+
+  test "meta-externalagent gets a plain 403 on every path" do
+    %w[/ /en/entity?uri=http://kg.artsdata.ca/resource/K1-1 /fr/query/show?sparql=list_events /robots.txt].each do |path|
+      status, headers, body = call(path, META_EXTERNALAGENT)
+      assert_equal 403, status, path
+      assert_equal "text/plain", headers["Content-Type"]
+      assert_equal "Forbidden\n", body.first
+    end
+  end
+
+  test "the match ignores case" do
+    assert_equal 403, call("/", "Meta-ExternalAgent/1.1").first
+  end
+
+  test "Meta's other crawlers and browsers are not blocked" do
+    assert_equal 200, call("/", META_EXTERNALAGENT.sub("meta-externalagent", "meta-webindexer")).first
+    assert_equal 200, call("/", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/145.0.0.0 Safari/537.36").first
+    assert_equal 200, call("/", nil).first
+  end
+end
