@@ -79,10 +79,11 @@ class RackAttackEntitySerialisationsThrottleTest < ActiveSupport::TestCase
   end
 
   # Each request comes from a different IP, as in a distributed crawl.
-  def statuses(path, count, method: "GET", cookie: nil)
+  def statuses(path, count, method: "GET", cookie: nil, turbo_frame: nil)
     (1..count).map do |i|
       env = Rack::MockRequest.env_for(path, method: method, "REMOTE_ADDR" => "10.0.#{i / 250}.#{i % 250 + 1}")
       env["HTTP_COOKIE"] = cookie if cookie
+      env["HTTP_TURBO_FRAME"] = turbo_frame if turbo_frame
       @app.call(env).first
     end
   end
@@ -124,7 +125,7 @@ class RackAttackEntitySerialisationsThrottleTest < ActiveSupport::TestCase
   end
 
   test "dereference/card has no global cap" do
-    assert_equal [200], statuses("/dereference/card?uri=http://example.org/x", 130).uniq
+    assert_equal [200], statuses("/dereference/card?uri=http://example.org/x", 130, turbo_frame: "card-1").uniq
   end
 end
 
@@ -155,5 +156,100 @@ class RackAttackQueryShowBlocklistTest < ActiveSupport::TestCase
   test "other paths without sparql are unaffected" do
     assert_equal 200, call("/en/query").first
     assert_equal 200, call("/en/entity?title=Event").first
+  end
+end
+
+class RackAttackDereferenceCardBlocklistTest < ActiveSupport::TestCase
+  setup do
+    @app = Rack::Attack.new(->(_env) { [200, {}, ["ok"]] })
+    RackAttackBlocklistLog.reset!
+  end
+
+  def call(path, turbo_frame: nil, method: "GET")
+    env = Rack::MockRequest.env_for(path, method: method, "REMOTE_ADDR" => "10.0.0.1")
+    env["HTTP_TURBO_FRAME"] = turbo_frame if turbo_frame
+    @app.call(env)
+  end
+
+  test "a card request without a turbo frame is rejected with a plain 403 before reaching the app" do
+    %w[/dereference/card?uri=http://schema.org/Event /en/dereference/card?frame_id=1&uri=x /fr/dereference/card].each do |path|
+      status, headers, body = call(path)
+      assert_equal 403, status, path
+      assert_equal "text/plain", headers["Content-Type"]
+      assert_equal "Forbidden\n", body.first
+    end
+  end
+
+  test "a card request from a turbo frame reaches the app" do
+    assert_equal 200, call("/en/dereference/card?frame_id=1&uri=x", turbo_frame: "card-1").first
+  end
+
+  test "other dereference paths are unaffected" do
+    assert_equal 200, call("/dereference/external?uri=x").first
+    assert_equal 200, call("/en/dereference/card/extra").first
+  end
+
+  test "query/show without sparql still gets its 400" do
+    assert_equal 400, call("/en/query/show?title=Event").first
+  end
+end
+
+class RackAttackBlocklistLogTest < ActiveSupport::TestCase
+  setup { RackAttackBlocklistLog.reset! }
+  teardown { RackAttackBlocklistLog.reset! }
+
+  def blocked(user_agent, rule: "dereference_card/not_turbo_frame", ip: "1.2.3.4")
+    env = Rack::MockRequest.env_for("/fr/dereference/card", "REMOTE_ADDR" => ip, "HTTP_USER_AGENT" => user_agent)
+    env["rack.attack.matched"] = rule
+    Rack::Attack::Request.new(env)
+  end
+
+  test "logs the first blocked request, then at most one line per rule per minute with the previous window's tally" do
+    first = RackAttackBlocklistLog.record(blocked("BotA/1"), now: 0)
+    assert_equal 'rack_attack blocklist rule=dereference_card/not_turbo_frame ip=1.2.3.4 path=/fr/dereference/card ua="BotA/1"', first
+
+    assert_nil RackAttackBlocklistLog.record(blocked("BotA/1"), now: 10)
+    assert_nil RackAttackBlocklistLog.record(blocked("BotB/2"), now: 59)
+
+    line = RackAttackBlocklistLog.record(blocked("BotC/3", ip: "5.6.7.8"), now: 60)
+    assert_match 'ip=5.6.7.8', line
+    assert_match 'ua="BotC/3"', line
+    assert_match 'previous_window_blocked=3 previous_top_uas=[2x "BotA/1", 1x "BotB/2"]', line
+  end
+
+  test "each rule has its own window" do
+    assert RackAttackBlocklistLog.record(blocked("BotA/1"), now: 0)
+    assert RackAttackBlocklistLog.record(blocked("BotA/1", rule: "query_show/missing_sparql"), now: 1)
+  end
+
+  test "a blocklisted request is logged through the Rack::Attack notification" do
+    io = StringIO.new
+    original_logger = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(io)
+    begin
+      app = Rack::Attack.new(->(_env) { [200, {}, ["ok"]] })
+      app.call(Rack::MockRequest.env_for("/dereference/card", "REMOTE_ADDR" => "10.0.0.2", "HTTP_USER_AGENT" => "TestBot/1.0"))
+    ensure
+      Rails.logger = original_logger
+    end
+
+    assert_match 'rack_attack blocklist rule=dereference_card/not_turbo_frame ip=10.0.0.2', io.string
+    assert_match 'ua="TestBot/1.0"', io.string
+  end
+end
+
+class LogUserAgentTest < ActiveSupport::TestCase
+  test "logs the request's user agent when a controller starts processing" do
+    headers = ActionDispatch::Http::Headers.from_hash("HTTP_USER_AGENT" => "Mozilla/5.0 (compatible; TestBot/1.0)")
+    io = StringIO.new
+    original_logger = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(io)
+    begin
+      ActiveSupport::Notifications.instrument("start_processing.action_controller", headers: headers)
+    ensure
+      Rails.logger = original_logger
+    end
+
+    assert_match 'User-Agent: "Mozilla/5.0 (compatible; TestBot/1.0)"', io.string
   end
 end
