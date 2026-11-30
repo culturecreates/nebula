@@ -286,3 +286,40 @@ class RackAttackMetaExternalagentBlocklistTest < ActiveSupport::TestCase
     assert_equal 200, call("/", nil).first
   end
 end
+
+class RackAttackLightpandaBlocklistTest < ActiveSupport::TestCase
+  setup do
+    @app = Rack::Attack.new(->(_env) { [200, {}, ["ok"]] })
+    RackAttackBlocklistLog.reset!
+  end
+
+  def call(path, user_agent, headers = {})
+    @app.call(Rack::MockRequest.env_for(path, { "REMOTE_ADDR" => "213.172.70.3", "HTTP_USER_AGENT" => user_agent }.merge(headers)))
+  end
+
+  test "Lightpanda gets a plain 403 on every path" do
+    %w[/ /en/entity?uri=http://kg.artsdata.ca/resource/K1-1 /entity/property_claims?uri=http://kg.artsdata.ca/resource/K1-1 /job_status /robots.txt].each do |path|
+      status, headers, body = call(path, "Lightpanda/1.0")
+      assert_equal 403, status, path
+      assert_equal "text/plain", headers["Content-Type"]
+      assert_equal "Forbidden\n", body.first
+    end
+  end
+
+  test "Lightpanda is blocked even on turbo-frame card requests" do
+    env = Rack::MockRequest.env_for("/en/dereference/card?uri=http://kg.artsdata.ca/resource/K1-20",
+                                    "REMOTE_ADDR" => "213.172.70.3", "HTTP_USER_AGENT" => "Lightpanda/1.0",
+                                    "HTTP_TURBO_FRAME" => "317200292")
+    assert_equal 403, @app.call(env).first
+    assert_equal "lightpanda", env["rack.attack.matched"]
+  end
+
+  test "the match ignores case" do
+    assert_equal 403, call("/", "lightpanda/2.0").first
+  end
+
+  test "browsers are not blocked" do
+    assert_equal 200, call("/", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/145.0.0.0 Safari/537.36").first
+    assert_equal 200, call("/", nil).first
+  end
+end
