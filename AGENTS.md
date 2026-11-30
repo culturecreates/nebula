@@ -119,13 +119,13 @@ This repo uses **Minitest** (`minitest-rails`, `capybara`, `webmock`,
 `test/models/`, `test/lib/`, plus `test/vcr_cassettes/` for recorded HTTP
 interactions) — there is no `spec/`/RSpec.
 
-Local Ruby is managed via **rvm** with gemset `ruby-3.1.2@nebula`. If the
+Local Ruby is managed via **rvm** with gemset `ruby-3.1.7@nebula`. If the
 active Ruby/gemset doesn't match, `bin/rails test` fails with
 `Bundler::GemNotFound`. Run tests with:
 
 ```
 source ~/.rvm/scripts/rvm
-rvm use ruby-3.1.2@nebula
+rvm use ruby-3.1.7@nebula
 bundle exec rails test                                   # full suite
 bundle exec rails test test/controllers/entity_controller_test.rb  # one file
 ```

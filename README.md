@@ -91,7 +91,7 @@ alone ignores that field.
   rails new nebula
 
   # set rvm config of ruby
-  echo "rvm use 3.1.2@nebula --create" > nebula/.rvmrc
+  echo "rvm use 3.1.7@nebula --create" > nebula/.rvmrc
   cd nebula
 
   # pin Bootstrap Using Importmap-Rails
