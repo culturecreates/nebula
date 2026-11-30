@@ -42,6 +42,15 @@ class Rack::Attack
     req.user_agent.to_s.downcase.include?("meta-externalagent")
   end
 
+  # Reject the Lightpanda headless browser on every path. On 2026-11-30 it was
+  # ~80% of production traffic (163 of ~200 requests in a 31-second log
+  # sample) from 21 IPs. It runs JavaScript, so it sends the Turbo-Frame header
+  # and passes dereference_card/not_turbo_frame, and it loads every lazy frame
+  # on each entity page. Its default user agent is "Lightpanda/1.0".
+  blocklist("lightpanda") do |req|
+    req.user_agent.to_s.downcase.include?("lightpanda")
+  end
+
   # General ceiling on all requests.
   # (~1/sec sustained, generous enough for scripted/automated dereferencing
   # of entity URIs, but stops broad floods).
