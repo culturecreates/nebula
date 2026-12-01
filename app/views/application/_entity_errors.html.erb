@@ -5,8 +5,12 @@
         "SELECT distinct ?resultPath ?resultMessage ?resultSeverity WHERE { ?bn shacl:focusNode <#{subject.value}> . ?bn shacl:resultMessage ?resultMessage . ?bn shacl:resultSeverity ?resultSeverity . OPTIONAL { ?bn shacl:resultPath ?resultPath } }",
       graph,
     ) %>
+  <%# On 2026-12-01 a request right after a dyno restart got back a solution
+      with nothing bound ("({})"), and s.resultSeverity raised NoMethodError.
+      Skip any row missing a message or severity rather than fail the page. %>
+  <% solutions = solutions.to_a.select { |s| s.bound?(:resultMessage) && s.bound?(:resultSeverity) } %>
 
-  <% if solutions.count  > 0 %>
+  <% if solutions.any? %>
 
     <% solutions.each do |s| %>
       <% severity = s.resultSeverity.to_s.include?("Warning") ? "warning" : "error" %>
