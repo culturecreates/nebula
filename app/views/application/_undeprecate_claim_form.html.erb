@@ -1,0 +1,5 @@
+<%# Inputs: fields = the claim's fields from deprecatable_claim_fields (plus annotation_object_ntriples for a source's menu) %>
+<%= form_with url: undeprecate_entity_statement_path, method: :patch, local: true do %>
+  <%= claim_hidden_fields(fields) %>
+  <button type="submit" class="dropdown-item"><%= t("entity.deprecate.undo") %></button>
+<% end %>

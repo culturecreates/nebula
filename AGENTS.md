@@ -79,7 +79,11 @@ logic is in Ruby.
 
 - `EntityController` — show/delete entities and individual statements
   (triples), including "inverted" triples (object of the entity rather than
-  subject), unsupported/derived claims, property claims.
+  subject), unsupported/derived claims, property claims. Also deprecates a
+  claim Wikidata-style (`wikibase:rank wikibase:DeprecatedRank` plus a reason
+  from [DeprecationReason](app/models/deprecation_reason.rb)) and then asks
+  artsdata-api to refresh the entity, which decides what is asserted. Behind
+  `feature_deprecate_statement_enabled` (off until culturecreates/artsdata-api#311).
 - `ResourceController` — dereferences `/resource`, `/databus`, `/shacl`,
   `/ontology`, `/minted`, `/core` paths via content negotiation.
 - `MintController` / `ReconcileController` — mint new Artsdata URIs,

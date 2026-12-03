@@ -5,6 +5,7 @@ class EntityController < ApplicationController
   before_action :check_delete_statement_access, only: [:delete_statement] # ensure user has permissions to delete statement like sameAs
   before_action :check_update_statement_rank_access, only: [:update_statement_rank] # ensure user has permissions to change an annotation's rank
   before_action :check_refresh_entity_access, only: [:refresh_sources] # ensure user has permissions to refresh an entity
+  before_action :check_deprecate_statement_access, only: [:deprecate_statement, :undeprecate_statement] # same teams as changing a rank
 
   # Show an entity's asserted statements
   # /entity?uri=  --> HTML
@@ -227,7 +228,69 @@ class EntityController < ApplicationController
     redirect_back(fallback_location: entity_path(uri: entity_uri))
   end
 
+  # Give a claim the deprecated rank (see Entity#deprecate_statement), then refresh the entity so
+  # artsdata-api recalculates its asserted value. The ranking logic lives there, not here.
+  def deprecate_statement
+    entity_uri = params[:entity_uri]
+    reason = params[:reason_uri]
+    if !DeprecationReason.valid?(reason)
+      flash.alert = t("entity.deprecate.flash.reason_required")
+    elsif params[:graph_name_uri] != Entity::CORE_GRAPH_URI
+      flash.alert = t("entity.deprecate.flash.failed")
+    elsif Entity.new(entity_uri: entity_uri).deprecate_statement(
+      **claim_params,
+      source: params[:annotation_object_ntriples],
+      reason: reason,
+      note: params[:note],
+      note_language: params[:note_language],
+      agent: user_uri
+    )
+      flash.notice = t("entity.deprecate.flash.deprecated", reason: DeprecationReason.label(reason))
+      refresh_after_rank_change(entity_uri)
+    else
+      flash.alert = t("entity.deprecate.flash.failed")
+    end
+
+    redirect_back(fallback_location: entity_path(uri: entity_uri))
+  end
+
+  def undeprecate_statement
+    entity_uri = params[:entity_uri]
+    if params[:graph_name_uri] == Entity::CORE_GRAPH_URI && Entity.new(entity_uri: entity_uri).undeprecate_statement(
+      **claim_params,
+      source: params[:annotation_object_ntriples].presence,
+      agent: user_uri
+    )
+      flash.notice = t("entity.deprecate.flash.undone")
+      refresh_after_rank_change(entity_uri)
+    else
+      flash.alert = t("entity.deprecate.flash.undo_failed")
+    end
+
+    redirect_back(fallback_location: entity_path(uri: entity_uri))
+  end
+
   private
+
+  # The fields that identify a claim, as the deprecate modal and the undo form send them.
+  def claim_params
+    {
+      base_subject: params[:base_subject_ntriples],
+      base_predicate: params[:base_predicate_ntriples],
+      base_object: params[:base_object_ntriples],
+      root_subject: params[:root_subject_ntriples],
+      path_predicates: Array(params[:path_predicates]),
+      base_object_content: Array(params[:base_object_content])
+    }
+  end
+
+  # The rank is saved either way; if the refresh fails, the asserted value is recalculated at the
+  # entity's next refresh instead.
+  def refresh_after_rank_change(entity_uri)
+    error = ArtsdataMaintenanceService.refresh_entity(entity_uri, publisher: user_uri)
+    flash.alert = t("entity.deprecate.flash.refresh_failed", error: error) if error
+    expire_entity_view_caches(entity_uri)
+  end
 
   # An external URI Artsdata has no statements about or references, requested
   # by an anonymous visitor. Signed-in users still get the External Resource
@@ -255,6 +318,10 @@ class EntityController < ApplicationController
 
   def check_refresh_entity_access
     ensure_access("refresh_entity")
+  end
+
+  def check_deprecate_statement_access
+    ensure_access("deprecate_statement")
   end
 
   # determine the shape for JSON-LD output

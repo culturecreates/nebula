@@ -1,0 +1,42 @@
+# undeprecate_statement
+#
+# Undoes deprecate_statement: removes a claim's deprecated rank, its reason and its note from the
+# core graph, and logs the change as a prov:Activity in the logs graph (see deprecate_statement
+# for why the quoted triple isn't annotated there).
+#
+# A source is optional here: a deprecated claim whose source has since dropped the value can
+# still be undone. A blank-node value is bound by the link and the node's content, plus the
+# source when one is given. Don't name placeholders in these comments: they'd be replaced.
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+DELETE {
+    GRAPH <http://kg.artsdata.ca/core> {
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wikibase:rank wikibase:DeprecatedRank .
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wdt:P2241 ?reason .
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> rdfs:comment ?note .
+    }
+}
+INSERT {
+    GRAPH <http://kg.artsdata.ca/logs> {
+        <DATASET_PLACEHOLDER> prov:wasInfluencedBy <ACTIVITY_PLACEHOLDER> .
+        <ACTIVITY_PLACEHOLDER> a prov:Activity ;
+            prov:startedAtTime "TIMESTAMP_PLACEHOLDER"^^xsd:dateTime ;
+            schema:name "Undo claim deprecation" .
+        # AGENT_INSERT_PLACEHOLDER
+        # ACTIVITY_COMMENT_INSERT_PLACEHOLDER
+    }
+}
+WHERE {
+    GRAPH <http://kg.artsdata.ca/core> {
+        # PATH_WHERE_PLACEHOLDER
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wikibase:rank wikibase:DeprecatedRank .
+        # SOURCE_WHERE_PLACEHOLDER
+        # OBJECT_CONTENT_WHERE_PLACEHOLDER
+        OPTIONAL { <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wdt:P2241 ?reason . }
+        OPTIONAL { <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> rdfs:comment ?note . }
+    }
+}
