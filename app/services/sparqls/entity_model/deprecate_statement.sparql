@@ -1,0 +1,52 @@
+# deprecate_statement
+#
+# Gives a claim the deprecated rank, like Wikidata's, so refresh never asserts it
+# (culturecreates/artsdata-api#311). The rank, the reason (wdt:P2241) and an optional note go on
+# the claim's quoted triple in the core graph. A previous reason and note are replaced, so
+# deprecating a claim again changes its reason.
+#
+# Who and when is logged as a prov:Activity in the logs graph, linked from <entity>_dataset the
+# same way a refresh is (see query_controller/history_logs.sparql). The quoted triple itself is
+# never annotated in the logs graph: load_rdfstar_graph.sparql hides any claim that is.
+#
+# The claim is found through one of its sources. A blank-node value (e.g. schema:address) can't
+# be referenced by its label, so the object then stays a variable, bound by the link, the source
+# and the node's content. A blank-node subject is reached by a path from its root.
+# See Entity#deprecate_statement. Don't name placeholders in these comments: they'd be replaced.
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+DELETE {
+    GRAPH <http://kg.artsdata.ca/core> {
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wdt:P2241 ?old_reason .
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> rdfs:comment ?old_note .
+    }
+}
+INSERT {
+    GRAPH <http://kg.artsdata.ca/core> {
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wikibase:rank wikibase:DeprecatedRank .
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wdt:P2241 <REASON_PLACEHOLDER> .
+        # NOTE_INSERT_PLACEHOLDER
+    }
+    GRAPH <http://kg.artsdata.ca/logs> {
+        <DATASET_PLACEHOLDER> prov:wasInfluencedBy <ACTIVITY_PLACEHOLDER> .
+        <ACTIVITY_PLACEHOLDER> a prov:Activity ;
+            prov:startedAtTime "TIMESTAMP_PLACEHOLDER"^^xsd:dateTime ;
+            schema:name "Deprecate claim" .
+        # AGENT_INSERT_PLACEHOLDER
+        # ACTIVITY_COMMENT_INSERT_PLACEHOLDER
+    }
+}
+WHERE {
+    GRAPH <http://kg.artsdata.ca/core> {
+        # PATH_WHERE_PLACEHOLDER
+        VALUES ?source_predicate { prov:wasDerivedFrom prov:hadPrimarySource }
+        <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> ?source_predicate <SOURCE_PLACEHOLDER> .
+        # OBJECT_CONTENT_WHERE_PLACEHOLDER
+        OPTIONAL { <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> wdt:P2241 ?old_reason . }
+        OPTIONAL { <<<SUBJECT_PLACEHOLDER> <PREDICATE_PLACEHOLDER> ?OBJECT_PLACEHOLDER>> rdfs:comment ?old_note . }
+    }
+}

@@ -154,6 +154,8 @@ class ApplicationController < ActionController::Base
       return session[:teams].any? { |team| team.key?("10808270") || team.key?("10808293") }
     when "update_statement_rank"
       return session[:teams].any? { |team| team.key?("10808270") || team.key?("10808293") }
+    when "deprecate_statement" # deprecating a claim is a rank change: same teams as update_statement_rank
+      return user_has_access?("update_statement_rank")
     when "refresh_entity"
       return session[:teams].any? { |team| team.key?("10808270") || team.key?("10808293")  }
     when "merge_entity" # Level 1 and 2

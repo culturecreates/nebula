@@ -81,6 +81,8 @@
     >
     </turbo-frame>
 
+    <%# Opened by the "Deprecate…" items of this page's annotations, including those in the frames above %>
+    <%= render partial: "entity/deprecate_claim_modal" if deprecate_claims_enabled? %>
   <% end %>
 
 </div>
