@@ -37,9 +37,18 @@ class Rack::Attack
 
   # Reject Meta's AI-training crawler on every path. It ignores robots.txt
   # (it requested the disallowed /dereference/card URLs on 2026-11-28).
-  # Meta's other crawlers, such as meta-webindexer, are not blocked.
   blocklist("meta_externalagent") do |req|
     req.user_agent.to_s.downcase.include?("meta-externalagent")
+  end
+
+  # Reject Meta's search crawler (meta-webindexer) on every path too. On
+  # 2026-12-05 it was ~40% of production traffic (84 of 205 requests in a
+  # 90-second log sample) from Meta's 57.141.0.x range, mostly the uncached
+  # Turbo-frame endpoints under entity pages, each one a SPARQL round trip.
+  # Link previews when someone shares a URL (facebookexternalhit,
+  # meta-externalfetcher) are still allowed.
+  blocklist("meta_webindexer") do |req|
+    req.user_agent.to_s.downcase.include?("meta-webindexer")
   end
 
   # Reject the Lightpanda headless browser on every path. On 2026-11-30 it was
