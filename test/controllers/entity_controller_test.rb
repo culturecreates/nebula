@@ -630,4 +630,119 @@ class EntityControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
   end
+
+  # --- Deprecating a claim (wikibase:DeprecatedRank) ---
+
+  DEPRECATE_PARAMS = {
+    entity_uri: "http://kg.artsdata.ca/resource/K5-1166",
+    graph_name_uri: "http://kg.artsdata.ca/core",
+    base_subject_ntriples: "<http://kg.artsdata.ca/resource/K5-1166>",
+    base_predicate_ntriples: "<http://schema.org/hasOccupation>",
+    base_object_ntriples: "\"Humouriste\"",
+    annotation_object_ntriples: "<http://kg.artsdata.ca/resource/source1>",
+    reason_uri: "http://www.wikidata.org/entity/Q41755623"
+  }.freeze
+
+  test "deprecate_statement saves the rank, refreshes the entity and redirects with a notice" do
+    @mock_update_client.expects(:update).with { |sparql| sparql.include?("wikibase:DeprecatedRank") && sparql.include?("rdfs:comment \"Not this one\"@fr") }.returns(true)
+    ArtsdataMaintenanceService.expects(:refresh_entity).with("http://kg.artsdata.ca/resource/K5-1166", publisher: nil).returns(nil)
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS.merge(note: "Not this one", note_language: "fr")
+
+    assert_redirected_to entity_path(uri: "http://kg.artsdata.ca/resource/K5-1166")
+    assert_equal "Deprecated the claim (Wrong value).", flash[:notice]
+    assert_nil flash[:alert]
+  end
+
+  test "deprecate_statement without a note writes no rdfs:comment on the claim" do
+    # the activity's comment in the logs graph is the only rdfs:comment literal
+    @mock_update_client.expects(:update).with { |sparql| sparql.scan('rdfs:comment "').size == 1 }.returns(true)
+    ArtsdataMaintenanceService.stubs(:refresh_entity).returns(nil)
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS.merge(note: "   ")
+
+    assert_match(/Deprecated the claim/, flash[:notice])
+  end
+
+  test "deprecate_statement rejects a missing or unknown reason" do
+    @mock_update_client.expects(:update).never
+    ArtsdataMaintenanceService.expects(:refresh_entity).never
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS.except(:reason_uri)
+    assert_equal "Choose a reason to deprecate the claim.", flash[:alert]
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS.merge(reason_uri: "http://www.wikidata.org/entity/Q1")
+    assert_equal "Choose a reason to deprecate the claim.", flash[:alert]
+  end
+
+  test "deprecate_statement only writes to the core graph" do
+    @mock_update_client.expects(:update).never
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS.merge(graph_name_uri: "http://kg.artsdata.ca/graph/test")
+
+    assert_equal "Could not deprecate the claim.", flash[:alert]
+  end
+
+  test "deprecate_statement keeps the rank and warns when the refresh fails" do
+    @mock_update_client.stubs(:update).returns(true)
+    ArtsdataMaintenanceService.stubs(:refresh_entity).returns("No authorized external identifier sameAs links found")
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS
+
+    assert_match(/Deprecated the claim/, flash[:notice])
+    assert_match(/refreshing the entity failed.*No authorized external identifier/, flash[:alert])
+  end
+
+  test "deprecate_statement of a blank-node address sends its content" do
+    @mock_update_client.expects(:update).with { |sparql| sparql.include?("?OBJECT_PLACEHOLDER <http://schema.org/postalCode> \"H2X 1Y2\" .") }.returns(true)
+    ArtsdataMaintenanceService.stubs(:refresh_entity).returns(nil)
+
+    patch deprecate_entity_statement_path, params: DEPRECATE_PARAMS.merge(
+      base_predicate_ntriples: "<http://schema.org/address>",
+      base_object_ntriples: "_:b0",
+      base_object_content: ["<http://schema.org/postalCode> \"H2X 1Y2\""]
+    )
+
+    assert_match(/Deprecated the claim/, flash[:notice])
+  end
+
+  test "undeprecate_statement removes the rank and refreshes the entity" do
+    @mock_update_client.expects(:update).with { |sparql| sparql.include?("DELETE") && sparql.include?("wikibase:DeprecatedRank") }.returns(true)
+    ArtsdataMaintenanceService.expects(:refresh_entity).returns(nil)
+
+    patch undeprecate_entity_statement_path, params: DEPRECATE_PARAMS.except(:reason_uri, :annotation_object_ntriples)
+
+    assert_redirected_to entity_path(uri: "http://kg.artsdata.ca/resource/K5-1166")
+    assert_equal "Undid the claim's deprecation.", flash[:notice]
+  end
+
+  test "undeprecate_statement redirects with an alert when the claim is invalid" do
+    @mock_update_client.expects(:update).never
+
+    patch undeprecate_entity_statement_path, params: DEPRECATE_PARAMS.merge(base_subject_ntriples: "_:b0")
+
+    assert_equal "Could not undo the claim's deprecation.", flash[:alert]
+  end
+
+  test "deprecating is limited to the teams that can change a rank" do
+    controller = ApplicationController.new
+    {
+      [{ "10808270" => "Artsdata Admins" }] => true,
+      [{ "10808293" => "Artsdata Editors" }] => true,
+      [{ "123" => "Another team" }] => false,
+      [] => false
+    }.each do |teams, allowed|
+      controller.stubs(:session).returns({ teams: teams }.with_indifferent_access)
+      assert_equal allowed, controller.send(:user_has_access?, "deprecate_statement"), "teams: #{teams}"
+      assert_equal controller.send(:user_has_access?, "update_statement_rank"), controller.send(:user_has_access?, "deprecate_statement")
+    end
+  end
+
+  test "deprecate and undo actions are gated by ensure_access" do
+    before = EntityController._process_action_callbacks.select { |c| c.kind == :before && c.filter == :check_deprecate_statement_access }
+    assert_equal 1, before.size
+    controller = EntityController.new
+    controller.expects(:ensure_access).with("deprecate_statement")
+    controller.send(:check_deprecate_statement_access)
+  end
 end

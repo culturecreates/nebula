@@ -9,6 +9,8 @@ Rails.application.routes.draw do
     delete "entity", to: "entity#destroy", as: :destroy_entity
     delete "entity/statement", to: "entity#delete_statement", as: :delete_entity_statement
     patch "entity/statement/rank", to: "entity#update_statement_rank", as: :update_entity_statement_rank
+    patch "entity/statement/deprecate", to: "entity#deprecate_statement", as: :deprecate_entity_statement
+    patch "entity/statement/undeprecate", to: "entity#undeprecate_statement", as: :undeprecate_entity_statement
     get "entity/date_modified", to: "entity#date_modified"
     get "entity/unsupported_claims", to: "entity#unsupported_claims"
     get "entity/derived_statements", to: "entity#derived_statements"

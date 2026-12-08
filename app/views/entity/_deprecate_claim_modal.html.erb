@@ -1,0 +1,67 @@
+<%# The one "Deprecate claim" modal on the page. Each "Deprecate…" item in
+    application/_annotations.html.erb opens it with Bootstrap's data-bs-toggle="modal", and the
+    deprecate-claim controller copies that item's data-* attributes into the form below. %>
+<div
+  class="modal fade"
+  id="deprecateClaimModal"
+  tabindex="-1"
+  aria-labelledby="deprecateClaimModalLabel"
+  aria-hidden="true"
+  data-controller="deprecate-claim"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <%= form_with url: deprecate_entity_statement_path, method: :patch, local: true do %>
+        <div class="modal-header">
+          <h5 class="modal-title" id="deprecateClaimModalLabel"><%= t("entity.deprecate.title") %></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= t("entity.deprecate.cancel") %>"></button>
+        </div>
+        <div class="modal-body">
+          <dl class="row small mb-3">
+            <dt class="col-sm-3"><%= t("entity.deprecate.property") %></dt>
+            <dd class="col-sm-9 text-break" data-deprecate-claim-target="property"></dd>
+            <dt class="col-sm-3"><%= t("entity.deprecate.value") %></dt>
+            <dd class="col-sm-9 text-break" data-deprecate-claim-target="value"></dd>
+            <dt class="col-sm-3"><%= t("entity.deprecate.source") %></dt>
+            <dd class="col-sm-9 text-break mb-0" data-deprecate-claim-target="source"></dd>
+          </dl>
+
+          <%# Filled from the opening item's data-* attributes (data-claim-field is its dataset key). %>
+          <% %w[entity_uri graph_name_uri base_subject_ntriples base_predicate_ntriples base_object_ntriples
+                annotation_object_ntriples root_subject_ntriples].each do |name| %>
+            <%= hidden_field_tag name, nil, id: nil, data: { claim_field: name.camelize(:lower) } %>
+          <% end %>
+          <%# path_predicates[] and base_object_content[] fields are added here %>
+          <div data-deprecate-claim-target="lists"></div>
+
+          <div class="mb-3">
+            <label for="deprecate_reason_uri" class="form-label"><%= t("entity.deprecate.reason") %></label>
+            <select
+              name="reason_uri"
+              id="deprecate_reason_uri"
+              class="form-select"
+              required
+              data-deprecate-claim-target="reason"
+              data-action="change->deprecate-claim#toggleSubmit"
+            >
+              <option value="" disabled selected hidden><%= t("entity.deprecate.choose_reason") %></option>
+              <%= options_for_select(DeprecationReason.options) %>
+            </select>
+          </div>
+          <div>
+            <label for="deprecate_note" class="form-label"><%= t("entity.deprecate.note") %></label>
+            <textarea name="note" id="deprecate_note" class="form-control mb-2" rows="3" data-deprecate-claim-target="note"></textarea>
+            <label for="deprecate_note_language" class="form-label small text-muted mb-1"><%= t("entity.deprecate.note_language") %></label>
+            <select name="note_language" id="deprecate_note_language" class="form-select form-select-sm w-auto" data-deprecate-claim-target="language">
+              <%= options_for_select([["English (en)", "en"], ["Français (fr)", "fr"]], "en") %>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><%= t("entity.deprecate.cancel") %></button>
+          <button type="submit" class="btn btn-danger" disabled data-deprecate-claim-target="submit"><%= t("entity.deprecate.submit") %></button>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

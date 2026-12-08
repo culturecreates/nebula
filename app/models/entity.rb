@@ -452,6 +452,80 @@ class Entity
     false
   end
 
+  CORE_GRAPH_URI = "http://kg.artsdata.ca/core".freeze
+  NOTE_LANGUAGE_PATTERN = /\A[a-z]{2,3}(-[A-Za-z0-9]{2,8})*\z/
+
+  # Give a claim (a quoted triple in the core graph) the deprecated rank, Wikidata-style, so
+  # refresh never asserts it (culturecreates/artsdata-api#311):
+  #   << s p o >> wikibase:rank wikibase:DeprecatedRank ; wdt:P2241 <reason> ; rdfs:comment "note"@lang .
+  # +reason+ must be one of DeprecationReason.uris. The note is written only when it isn't blank.
+  # +source+ is the claim's prov:wasDerivedFrom/hadPrimarySource object; the claim is found
+  # through it. A blank-node +base_object+ (e.g. an address) is bound by the link, the source and
+  # +base_object_content+: its direct properties as "<predicate> object" N-Triples pairs. A
+  # blank-node +base_subject+ is reached through root_subject/path_predicates, as in
+  # delete_statement. +agent+ is who is logged as having done it.
+  def deprecate_statement(base_subject:, base_predicate:, base_object:, source:, reason:, note: nil, note_language: "en",
+                          agent: nil, root_subject: nil, path_predicates: [], base_object_content: [])
+    return false unless DeprecationReason.valid?(reason)
+    source_term = parse_ntriples_term(source)
+    return false unless source_term&.uri?
+    claim = claim_pattern(base_subject, base_predicate, base_object, root_subject, path_predicates, base_object_content)
+    return false if claim.nil?
+
+    note = note.to_s.strip
+    note_language = note_language.presence || "en"
+    return false unless note_language.match?(NOTE_LANGUAGE_PATTERN)
+    note_insert = if note.present?
+                    "#{claim[:quoted]} rdfs:comment #{RDF::Literal.new(note, language: note_language).to_ntriples} ."
+                  else
+                    ""
+                  end
+
+    comment = ["Deprecated #{claim[:description]}", "Source: #{source_term}",
+               "Reason: #{DeprecationReason.label(reason, locale: :en)} (#{reason})"] # logs are in English
+    comment << "Note: #{note}" if note.present?
+
+    activity, activity_subs = activity_substitutions("deprecate", agent)
+    sparql = SparqlLoader.load_with('entity_model/deprecate_statement', activity_subs.merge(claim_substitutions(claim)).merge(
+      '<SOURCE_PLACEHOLDER>' => source_term.to_ntriples,
+      '<REASON_PLACEHOLDER>' => RDF::URI(reason).to_ntriples,
+      '# NOTE_INSERT_PLACEHOLDER' => note_insert,
+      '# ACTIVITY_COMMENT_INSERT_PLACEHOLDER' => activity_comment(activity, comment)
+    ))
+
+    artsdata_update_client.update(sparql) ? true : false
+  rescue => e
+    puts "Error deprecating statement: #{e.message}"
+    false
+  end
+
+  # Undo deprecate_statement: remove the claim's rank, reason and note. +source+ is optional, so a
+  # claim can still be undone after its source drops the value. Arguments as in deprecate_statement.
+  def undeprecate_statement(base_subject:, base_predicate:, base_object:, source: nil, agent: nil,
+                            root_subject: nil, path_predicates: [], base_object_content: [])
+    claim = claim_pattern(base_subject, base_predicate, base_object, root_subject, path_predicates, base_object_content)
+    return false if claim.nil?
+
+    source_where = ""
+    if source.present?
+      source_term = parse_ntriples_term(source)
+      return false unless source_term&.uri?
+      source_where = "#{claim[:quoted]} ?source_predicate #{source_term.to_ntriples} .\n" \
+                     "VALUES ?source_predicate { prov:wasDerivedFrom prov:hadPrimarySource }"
+    end
+
+    activity, activity_subs = activity_substitutions("undeprecate", agent)
+    sparql = SparqlLoader.load_with('entity_model/undeprecate_statement', activity_subs.merge(claim_substitutions(claim)).merge(
+      '# SOURCE_WHERE_PLACEHOLDER' => source_where,
+      '# ACTIVITY_COMMENT_INSERT_PLACEHOLDER' => activity_comment(activity, ["Undid the deprecation of #{claim[:description]}"])
+    ))
+
+    artsdata_update_client.update(sparql) ? true : false
+  rescue => e
+    puts "Error undoing statement deprecation: #{e.message}"
+    false
+  end
+
   def construct_turtle(sparql, sparql_endpoint = nil)
     if sparql_endpoint == "wikidata"
       begin
@@ -653,6 +727,105 @@ class Entity
       current = var
     end
     [current, lines.join("\n")]
+  end
+
+  # Parse one N-Triples term from user input and return it as an RDF term, or nil. Callers write
+  # the term back out with #to_ntriples, so anything after the term is dropped and can't reach
+  # the SPARQL.
+  def parse_ntriples_term(value)
+    return nil if value.blank?
+    RDF::NTriples::Reader.parse_object(value.to_s.strip)
+  rescue StandardError
+    nil
+  end
+
+  # The parts of deprecate/undeprecate_statement's SPARQL that identify the claim
+  # << subject predicate object >> in the core graph, or nil if the input is invalid.
+  # A blank-node subject becomes the end of a path from its root (see resolve_subject_path),
+  # and a blank-node object stays the variable ?OBJECT_PLACEHOLDER, bound by its content.
+  def claim_pattern(base_subject, base_predicate, base_object, root_subject, path_predicates, base_object_content)
+    return nil unless valid_graph_uri?(entity_uri)
+
+    subject = parse_ntriples_term(base_subject)
+    predicate = parse_ntriples_term(base_predicate)
+    object = parse_ntriples_term(base_object)
+    return nil unless subject && predicate&.uri? && object
+    return nil if subject.literal?
+
+    if subject.node?
+      root = parse_ntriples_term(root_subject)
+      return nil unless root&.uri?
+      paths = Array(path_predicates).map { |p| parse_ntriples_term(p) }
+      return nil if paths.empty? || !paths.all? { |p| p&.uri? }
+      subject_term, path_where = resolve_subject_path(subject.to_ntriples, root.to_ntriples, paths.map(&:to_ntriples))
+    else
+      subject_term, path_where = subject.to_ntriples, ""
+    end
+
+    content = []
+    if object.node?
+      Array(base_object_content).each do |pair|
+        statement = RDF::NTriples::Reader.new("_:content #{pair} .", validate: true).first
+        return nil if statement.nil?
+        next if statement.object.node? # nested blank nodes can't be matched by label either
+        content << [statement.predicate, statement.object]
+      end
+    end
+    object_term = object.node? ? "?OBJECT_PLACEHOLDER" : object.to_ntriples
+
+    {
+      subject: subject_term,
+      predicate: predicate.to_ntriples,
+      object: object.node? ? nil : object_term,
+      path_where: path_where,
+      content_where: content.map { |p, o| "?OBJECT_PLACEHOLDER #{p.to_ntriples} #{o.to_ntriples} ." }.join("\n"),
+      quoted: "<<#{subject_term} #{predicate.to_ntriples} #{object_term}>>",
+      description: if object.node?
+                     "#{predicate} [#{content.map { |p, o| "#{p} #{o.to_ntriples}" }.join('; ')}]"
+                   else
+                     "#{predicate} #{object.to_ntriples}"
+                   end
+    }
+  rescue StandardError
+    nil
+  end
+
+  # The prov:Activity logged for a deprecate/undeprecate under <entity>_dataset, the same way
+  # artsdata-api logs a refresh (see history_logs.sparql): <entity>_<action>_<timestamp>.
+  def activity_substitutions(action, agent)
+    timestamp = Time.now.utc.iso8601(3) # milliseconds, so two changes in the same second get two activities
+    activity = RDF::URI("#{entity_uri}_#{action}_#{timestamp}")
+    agent_uri = valid_agent_uri?(agent) ? RDF::URI(agent) : nil
+    [activity, {
+      '<DATASET_PLACEHOLDER>' => RDF::URI("#{entity_uri}_dataset").to_ntriples,
+      '<ACTIVITY_PLACEHOLDER>' => activity.to_ntriples,
+      'TIMESTAMP_PLACEHOLDER' => timestamp,
+      '# AGENT_INSERT_PLACEHOLDER' => agent_uri ? "#{activity.to_ntriples} prov:wasAssociatedWith #{agent_uri.to_ntriples} ." : ""
+    }]
+  end
+
+  # The claim's parts (see claim_pattern). A blank-node object isn't substituted: it stays the
+  # variable ?OBJECT_PLACEHOLDER, bound by its content.
+  def claim_substitutions(claim)
+    substitutions = {
+      '# PATH_WHERE_PLACEHOLDER' => claim[:path_where],
+      '<SUBJECT_PLACEHOLDER>' => claim[:subject],
+      '<PREDICATE_PLACEHOLDER>' => claim[:predicate],
+      '# OBJECT_CONTENT_WHERE_PLACEHOLDER' => claim[:content_where]
+    }
+    substitutions['?OBJECT_PLACEHOLDER'] = claim[:object] if claim[:object]
+    substitutions
+  end
+
+  def activity_comment(activity, lines)
+    "#{activity.to_ntriples} rdfs:comment #{RDF::Literal.new(lines.join("\n")).to_ntriples} ."
+  end
+
+  def valid_agent_uri?(value)
+    parsed = URI.parse(value.to_s)
+    parsed.is_a?(URI::HTTP) && parsed.host.present?
+  rescue URI::InvalidURIError
+    false
   end
 
   def valid_graph_uri?(value)

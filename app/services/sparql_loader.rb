@@ -26,6 +26,17 @@ class SparqlLoader
     end
   end
 
+  # Load a local SPARQL file and replace every placeholder (a key of +substitutions+) in one pass.
+  # Unlike #load, text that has already been substituted is never scanned again, so a
+  # user-supplied value can't contain a placeholder that gets replaced, and backslashes in a value
+  # (e.g. an escaped literal) are kept as they are rather than read as gsub back-references.
+  def self.load_with(filename, substitutions)
+    f = File.read("app/services/sparqls/#{filename}.sparql")
+    return f if substitutions.empty?
+    pattern = Regexp.union(substitutions.keys.sort_by { |key| -key.length })
+    f.gsub(pattern) { |match| substitutions[match].to_s }
+  end
+
   def self.make_sparql(f, substitute_list)
     substitute_list.each_slice(2) do |a, b|
       f.gsub!(a.to_s, b.to_s)

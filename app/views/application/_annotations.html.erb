@@ -1,5 +1,47 @@
 <!-- Input: annotations -->
+<%
+  annotations = annotations.to_a
+  # A deprecated claim's rank, reason and note show as a badge instead of as annotations.
+  deprecation = claim_deprecation(annotations)
+  claim = annotations.first&.subject
+  claim_fields = claim && deprecatable_claim_fields(claim,
+    graph: graph,
+    graph_name_uri: local_assigns[:graph_name_uri],
+    triple_inverted: local_assigns[:triple_inverted],
+    root_subject_ntriples: local_assigns[:root_subject_ntriples],
+    path_predicates: local_assigns[:path_predicates])
+  annotations = annotations.reject { |a| deprecation_annotation?(a, deprecation) }
+%>
 <div class="annotation">
+
+  <% if deprecation %>
+    <div class="claim-deprecation d-flex align-items-center gap-1 mt-1">
+      <span
+        class="badge text-bg-warning"
+        <% if deprecation[:notes].any? %>title="<%= deprecation[:notes].map(&:value).join("\n") %>"<% end %>
+      >
+        <%= t("entity.deprecate.badge", reason: deprecation[:reasons].join(", ").presence || t("entity.deprecate.no_reason")) %>
+        <% if deprecation[:notes].any? %><i class="fa-regular fa-comment ms-1" aria-hidden="true"></i><% end %>
+      </span>
+      <% if claim_fields %>
+        <div class="dropdown">
+          <button
+            class="btn btn-sm annotation-menu-toggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            data-bs-popper-config='{"strategy": "fixed"}'
+            aria-expanded="false"
+            aria-label="<%= t("entity.deprecate.actions") %>"
+          >
+            <i class="fa-solid fa-ellipsis-vertical"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end annotation-menu">
+            <li><%= render "application/undeprecate_claim_form", fields: claim_fields %></li>
+          </ul>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
 
   <% if annotations.count > 0 %>
     <% random = rand(10_000) %>
@@ -152,6 +194,19 @@
                                     <% end %>
                                   <% end %>
                                   <button type="submit" class="dropdown-item">Primary rank</button>
+                                <% end %>
+                              </li>
+                            <% end %>
+                            <% if claim_fields && source_annotation?(a) %>
+                              <li>
+                                <% if deprecation %>
+                                  <%= render "application/undeprecate_claim_form",
+                                  fields: claim_fields.merge(annotation_object_ntriples: a.object.to_ntriples) %>
+                                <% else %>
+                                  <%= tag.button t("entity.deprecate.menu"),
+                                  type: "button",
+                                  class: "dropdown-item",
+                                  data: deprecate_claim_data(claim_fields, claim: claim, source: a.object, graph: graph) %>
                                 <% end %>
                               </li>
                             <% end %>
