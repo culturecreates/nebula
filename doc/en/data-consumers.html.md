@@ -22,3 +22,4 @@ Here is a list of known consumers of Artsdata's data. Since Artsdata is an open 
 | Tout Culture |  Culture Outaouais | [toutculture.ca/](https://toutculture.ca/) | [footlight-calendar-api](https://github.com/culturecreates/footlight-calendar-api) |
 | Voir | Voir / L'actualité | [voir.com](https://voir.lactualite.com/) | N/A |
 | Wikidata | Wikimedia Foundation | [wikidata.org](https://www.wikidata.org/) | [artsdata-planet-wikidata](https://github.com/culturecreates/artsdata-planet-wikidata) |
+| ZapAround | ZapAround | [zaparound.com/](https://zaparound.com/) | N/A |
