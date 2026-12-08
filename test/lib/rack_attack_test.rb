@@ -280,8 +280,25 @@ class RackAttackMetaExternalagentBlocklistTest < ActiveSupport::TestCase
     assert_equal 403, call("/", "Meta-ExternalAgent/1.1").first
   end
 
-  test "Meta's other crawlers and browsers are not blocked" do
-    assert_equal 200, call("/", META_EXTERNALAGENT.sub("meta-externalagent", "meta-webindexer")).first
+  test "meta-webindexer gets a plain 403 on every path, even on turbo-frame card requests" do
+    webindexer = META_EXTERNALAGENT.sub("meta-externalagent", "meta-webindexer")
+    %w[/ /fr/entity?uri=http://kg.artsdata.ca/resource/K5-456 /fr/entity/unsupported_claims?uri=http://kg.artsdata.ca/resource/K5-456 /robots.txt].each do |path|
+      status, headers, body = call(path, webindexer)
+      assert_equal 403, status, path
+      assert_equal "text/plain", headers["Content-Type"]
+      assert_equal "Forbidden\n", body.first
+    end
+
+    env = Rack::MockRequest.env_for("/fr/dereference/card?uri=http://kg.artsdata.ca/resource/K23-1546",
+                                    "REMOTE_ADDR" => "57.141.0.1", "HTTP_USER_AGENT" => webindexer,
+                                    "HTTP_TURBO_FRAME" => "261607490")
+    assert_equal 403, @app.call(env).first
+    assert_equal "meta_webindexer", env["rack.attack.matched"]
+  end
+
+  test "Meta's link-preview fetchers and browsers are not blocked" do
+    assert_equal 200, call("/", "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)").first
+    assert_equal 200, call("/", META_EXTERNALAGENT.sub("meta-externalagent", "meta-externalfetcher")).first
     assert_equal 200, call("/", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/145.0.0.0 Safari/537.36").first
     assert_equal 200, call("/", nil).first
   end
