@@ -47,4 +47,21 @@ class EntityHelperTest < ActionView::TestCase
     assert_includes display_label(schema_name), "Name has a problem"
     refute_includes display_label(schema_name, focus_node: annotation), "Name has a problem"
   end
+
+  test "display_literal shows line feeds in plain text as line breaks" do
+    literal = RDF::Literal.new("GRANDE\n\nMélissa revient sur scène\r\n", language: :fr)
+
+    html = display_literal(literal)
+
+    assert_includes html, "GRANDE<br><br>Mélissa revient sur scène<span"
+  end
+
+  test "display_literal leaves line feeds alone in values that contain HTML" do
+    literal = RDF::Literal.new("<p>First</p>\n<p>Second</p>")
+
+    html = display_literal(literal)
+
+    assert_includes html, "<p>First</p>\n<p>Second</p>"
+    refute_includes html, "<br>"
+  end
 end
