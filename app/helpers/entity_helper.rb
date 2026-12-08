@@ -62,30 +62,63 @@ module EntityHelper
     elsif obj.value.starts_with?("<a href='/")
       "<span><a href='/#{ I18n.locale }/#{obj.value.split("<a href='/").last}<span>".html_safe
     else
+      html = html_markup?(obj.value)
       word_max = 30
-      if obj.value.split.length > word_max
-        <<-HTML.html_safe
-          <div data-controller='read-more' data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'>
-            <span class='nebula-field' data-read-more-target='content'>
-              #{literal_with_lang(obj)}
-            </span>
-            <div class="d-flex justify-content-end">
-              <button type='button' class='btn btn-outline' data-action='read-more#toggle'>Read more ↓</button>
-            </div>
-          </div>
-        HTML
-      else
-        "<span>#{literal_with_lang(obj)}</span>".html_safe
-      end
+      long = obj.value.split.length > word_max
+      return "<span>#{literal_with_lang(obj)}</span>".html_safe unless html || long
+
+      controllers = [("read-more" if long), ("html-toggle" if html)].compact.join(" ")
+      read_more_values = long ? " data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'" : ""
+      content = long ? "<span class='nebula-field' data-read-more-target='content'>" : "<span>"
+      "<div class='nebula-literal' data-controller='#{controllers}'#{read_more_values}>" \
+        "#{content}#{literal_with_lang(obj)}</span>#{literal_controls_panel(html: html, long: long)}" \
+        "</div>".html_safe
     end
   end
 
+  # Bordered panel under a literal, aligned right, holding the HTML source
+  # switch (values with HTML) and the "Read more" button (long values).
+  def literal_controls_panel(html:, long:)
+    controls = []
+    controls << html_source_toggle if html
+    controls << "<button type='button' class='btn btn-link nebula-read-more' data-action='read-more#toggle'>Read more ↓</button>" if long
+    "<div class='nebula-literal-controls'>#{controls.join}</div>"
+  end
+
   def literal_with_lang(obj)
-    if obj.language
-      "#{obj.value}<span style='color:gray;font-size: small'>&nbsp;#{obj.language}</span>".html_safe  
-    else
-      obj.value
-    end
+    value = literal_value(obj)
+    value = "#{value}<span style='color:gray;font-size: small'>&nbsp;#{obj.language}</span>" if obj.language
+    value.html_safe
+  end
+
+  # A value with HTML markup is shown rendered, with its escaped source alongside
+  # (hidden) for the html-toggle Stimulus controller to switch to.
+  def literal_value(obj)
+    return with_visible_line_breaks(obj.value) unless html_markup?(obj.value)
+
+    "<span data-html-toggle-target='rendered'>#{obj.value}</span>" \
+      "<span class='nebula-html-source' data-html-toggle-target='source' hidden>#{ERB::Util.html_escape(obj.value)}</span>"
+  end
+
+  def html_source_toggle
+    "<label class='form-check form-switch nebula-html-toggle' title='Show HTML source'>" \
+      "<input class='form-check-input' type='checkbox' role='switch' aria-label='Show HTML source' data-action='change->html-toggle#toggle'>" \
+      "<i class='fa-brands fa-html5'></i>" \
+      "</label>"
+  end
+
+  # Literals are rendered as HTML, so line feeds in plain text would collapse into spaces.
+  # Turn them into <br> tags, unless the value already contains HTML markup (whose own
+  # tags control the layout).
+  def with_visible_line_breaks(value)
+    return value unless value.include?("\n")
+    return value if html_markup?(value)
+
+    value.strip.gsub(/\r?\n/, "<br>")
+  end
+
+  def html_markup?(value)
+    value.match?(%r{</?[a-z][^>]*>}i)
   end
 
  # Display RDF::URI as a link
