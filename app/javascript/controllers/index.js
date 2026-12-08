@@ -27,8 +27,8 @@ application.register("filter-query-results", FilterQueryResultsController)
 import CustomClipboardController from "controllers/custom_clipboard_controller"
 application.register('clipboard', CustomClipboardController)
 
-import ReadMore from '@stimulus-components/read-more'
-application.register('read-more', ReadMore)
+// read-more is controllers/read_more_controller.js (eager-loaded above), which extends
+// @stimulus-components/read-more with a Safari layout fix
 
 import JobStatusController from "controllers/job_status_controller"
 application.register('job-status', JobStatusController)
