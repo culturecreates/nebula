@@ -187,19 +187,14 @@ a:hover {
   line-clamp: var(--read-more-line-clamp, 3);
 }
 
-// Literal with a controls panel (EntityHelper#display_literal); flow-root contains the float
-.nebula-literal {
-  display: flow-root;
-}
-
-// Bordered panel floated at the top right of a literal, holding the HTML source
-// switch and the "Read more" button
+// Bordered panel under a literal (EntityHelper#display_literal), aligned right, holding
+// the HTML source switch and the "Read more" button
 .nebula-literal-controls {
-  float: right;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.5em;
-  margin: 0 0 0.25em 0.75em;
+  width: fit-content;
+  margin: 0.35em 0 0 auto;
   padding: 0.2em 0.6em;
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.375rem;

@@ -71,12 +71,12 @@ module EntityHelper
       read_more_values = long ? " data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'" : ""
       content = long ? "<span class='nebula-field' data-read-more-target='content'>" : "<span>"
       "<div class='nebula-literal' data-controller='#{controllers}'#{read_more_values}>" \
-        "#{literal_controls_panel(html: html, long: long)}#{content}#{literal_with_lang(obj)}</span>" \
+        "#{content}#{literal_with_lang(obj)}</span>#{literal_controls_panel(html: html, long: long)}" \
         "</div>".html_safe
     end
   end
 
-  # Bordered panel floated at the top right of a literal, holding the HTML source
+  # Bordered panel under a literal, aligned right, holding the HTML source
   # switch (values with HTML) and the "Read more" button (long values).
   def literal_controls_panel(html:, long:)
     controls = []

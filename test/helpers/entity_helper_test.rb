@@ -65,7 +65,7 @@ class EntityHelperTest < ActionView::TestCase
     refute_includes html, "<br>"
   end
 
-  test "display_literal puts the HTML source switch in a controls panel when the value contains HTML" do
+  test "display_literal puts the HTML source switch in a controls panel under the value when it contains HTML" do
     literal = RDF::Literal.new("<p>Bonjour</p>", language: :fr)
 
     html = display_literal(literal)
@@ -74,7 +74,7 @@ class EntityHelperTest < ActionView::TestCase
     assert_match(/<div class='nebula-literal-controls'><label class='form-check form-switch nebula-html-toggle'[^>]*><input [^>]*role='switch'.*?><i class='fa-brands fa-html5'><\/i><\/label><\/div>/, html)
     assert_includes html, "<span data-html-toggle-target='rendered'><p>Bonjour</p></span>"
     assert_includes html, "<span class='nebula-html-source' data-html-toggle-target='source' hidden>&lt;p&gt;Bonjour&lt;/p&gt;</span>"
-    assert_includes html, "&nbsp;fr</span>"
+    assert_includes html, "&nbsp;fr</span></span><div class='nebula-literal-controls'>"
     refute_includes html, "read-more"
   end
 
