@@ -63,24 +63,26 @@ module EntityHelper
       "<span><a href='/#{ I18n.locale }/#{obj.value.split("<a href='/").last}<span>".html_safe
     else
       html = html_markup?(obj.value)
-      toggle = html ? html_source_toggle : ""
       word_max = 30
-      if obj.value.split.length > word_max
-        # The end of a clamped value is hidden until "Read more" is clicked, so the
-        # HTML source toggle goes next to that button instead of after the language.
-        <<-HTML.html_safe
-          <div data-controller='read-more#{" html-toggle" if html}' data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'>
-            <span class='nebula-field' data-read-more-target='content'>#{literal_with_lang(obj)}</span>
-            <div class="d-flex justify-content-end align-items-center">
-              #{toggle}
-              <button type='button' class='btn btn-outline' data-action='read-more#toggle'>Read more ↓</button>
-            </div>
-          </div>
-        HTML
-      else
-        "<span#{" data-controller='html-toggle'" if html}>#{literal_with_lang(obj)}#{toggle}</span>".html_safe
-      end
+      long = obj.value.split.length > word_max
+      return "<span>#{literal_with_lang(obj)}</span>".html_safe unless html || long
+
+      controllers = [("read-more" if long), ("html-toggle" if html)].compact.join(" ")
+      read_more_values = long ? " data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'" : ""
+      content = long ? "<span class='nebula-field' data-read-more-target='content'>" : "<span>"
+      "<div class='nebula-literal' data-controller='#{controllers}'#{read_more_values}>" \
+        "#{literal_controls_panel(html: html, long: long)}#{content}#{literal_with_lang(obj)}</span>" \
+        "</div>".html_safe
     end
+  end
+
+  # Bordered panel floated at the top right of a literal, holding the HTML source
+  # switch (values with HTML) and the "Read more" button (long values).
+  def literal_controls_panel(html:, long:)
+    controls = []
+    controls << html_source_toggle if html
+    controls << "<button type='button' class='btn btn-link nebula-read-more' data-action='read-more#toggle'>Read more ↓</button>" if long
+    "<div class='nebula-literal-controls'>#{controls.join}</div>"
   end
 
   def literal_with_lang(obj)

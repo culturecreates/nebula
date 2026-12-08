@@ -65,31 +65,45 @@ class EntityHelperTest < ActionView::TestCase
     refute_includes html, "<br>"
   end
 
-  test "display_literal shows an HTML source toggle after the language when the value contains HTML" do
+  test "display_literal puts the HTML source switch in a controls panel when the value contains HTML" do
     literal = RDF::Literal.new("<p>Bonjour</p>", language: :fr)
 
     html = display_literal(literal)
 
-    assert_includes html, "<span data-controller='html-toggle'>"
+    assert_includes html, "<div class='nebula-literal' data-controller='html-toggle'>"
+    assert_match(/<div class='nebula-literal-controls'><label class='form-check form-switch nebula-html-toggle'[^>]*><input [^>]*role='switch'.*?><i class='fa-brands fa-html5'><\/i><\/label><\/div>/, html)
     assert_includes html, "<span data-html-toggle-target='rendered'><p>Bonjour</p></span>"
     assert_includes html, "<span class='nebula-html-source' data-html-toggle-target='source' hidden>&lt;p&gt;Bonjour&lt;/p&gt;</span>"
-    assert_match(/&nbsp;fr<\/span><label class='form-check form-switch nebula-html-toggle'[^>]*><input [^>]*role='switch'.*?><i class='fa-brands fa-html5'>/, html)
+    assert_includes html, "&nbsp;fr</span>"
+    refute_includes html, "read-more"
   end
 
-  test "display_literal puts the HTML source toggle next to Read more for long values" do
-    literal = RDF::Literal.new("<p>mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot</p>", language: :fr)
+  test "display_literal puts the HTML source switch and Read more in the controls panel for long HTML values" do
+    literal = RDF::Literal.new("<p>#{(["mot"] * 40).join(" ")}</p>", language: :fr)
 
     html = display_literal(literal)
 
     assert_includes html, "data-controller='read-more html-toggle'"
-    assert_match(/<\/label>\s*<button [^>]*data-action='read-more#toggle'/, html)
+    assert_match(/<div class='nebula-literal-controls'><label .*?<\/label><button [^>]*data-action='read-more#toggle'>Read more ↓<\/button><\/div>/, html)
+    assert_includes html, "<span class='nebula-field' data-read-more-target='content'>"
   end
 
-  test "display_literal shows no HTML source toggle for plain text" do
+  test "display_literal puts only Read more in the controls panel for long plain text" do
+    literal = RDF::Literal.new((["mot"] * 40).join(" "), language: :fr)
+
+    html = display_literal(literal)
+
+    assert_includes html, "<div class='nebula-literal' data-controller='read-more'"
+    assert_match(/<div class='nebula-literal-controls'><button [^>]*data-action='read-more#toggle'>/, html)
+    refute_includes html, "html-toggle"
+  end
+
+  test "display_literal shows no controls panel for short plain text" do
     literal = RDF::Literal.new("Bonjour", language: :fr)
 
     html = display_literal(literal)
 
+    refute_includes html, "nebula-literal-controls"
     refute_includes html, "fa-html5"
     refute_includes html, "html-toggle"
   end
