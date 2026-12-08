@@ -11,7 +11,7 @@ Voici une liste de consommateurs de données connus. Les données d'Artsdata ét
 | Calendrier de représentations d'artistes autochtones | Lodge Pole Alliance | [lodgepolearts.ca/events](https://lodgepolearts.ca/events/#national) | [footlight-calendar-api](https://github.com/culturecreates/footlight-calendar-api) |
 | Canada à Expo 2025 Osaka | Gouvernment du Canada, National Arts Centre et Destination Canada | [canadaexpo2025.ca](https://www.canadaexpo2025.ca/en-ca/programming) | [footlight-calendar-api](https://github.com/culturecreates/footlight-calendar-api) |
 | DICI | Culture Mauricie | https://dici.ca/ | [footlight-calendar-api](https://github.com/culturecreates/footlight-calendar-api) |
-| Gatinapp | Gatinapp | [gatinapp.com](https://gatinapp.com/fr/) | N/A |
+| Gatinapp | Gatinapp | [gatinapp.com](https://gatinapp.com/fr/) | s.o. |
 | IPAA Member Directory | Indigenous Performing Arts Alliance (IPAA) | [ipaa.ca/indigenous-artists/](https://ipaa.ca/indigenous-artists/) | [artsdata-planet-ipaa](https://github.com/culturecreates/artsdata-planet-ipaa) |
 | I Want To Showcase | Organization of Saskatchewan Arts Councils | [iwanttoshowcase.ca](https://iwanttoshowcase.ca) | [artsdata-planet-iwts](https://github.com/culturecreates/artsdata-planet-iwts) |
 | La Vitrine | La Vitrine | [artsdata-planet-lavitrine](https://github.com/culturecreates/artsdata-planet-lavitrine) | [artsdata-planet-lavitrine](https://github.com/culturecreates/artsdata-planet-lavitrine) |
@@ -22,3 +22,4 @@ Voici une liste de consommateurs de données connus. Les données d'Artsdata ét
 | Tout Culture |  Culture Outaouais | [toutculture.ca/](https://toutculture.ca/) | [footlight-calendar-api](https://github.com/culturecreates/footlight-calendar-api) |
 | Voir | Voir / L'actualité | [voir.com](https://voir.lactualite.com/) | s.o. |
 | Wikidata | Foundation Wikimedia | [wikidata.org](https://www.wikidata.org/) | [artsdata-planet-wikidata](https://github.com/culturecreates/artsdata-planet-wikidata) |
+| ZapAround | ZapAround | [zaparound.com/](https://zaparound.com/) | s.o. |
