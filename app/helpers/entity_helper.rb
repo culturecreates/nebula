@@ -82,11 +82,9 @@ module EntityHelper
 
   def literal_with_lang(obj)
     value = with_visible_line_breaks(obj.value)
-    if obj.language
-      "#{value}<span style='color:gray;font-size: small'>&nbsp;#{obj.language}</span>".html_safe
-    else
-      value
-    end
+    value = "#{value}<span style='color:gray;font-size: small'>&nbsp;#{obj.language}</span>" if obj.language
+    value = "#{value}<span style='color:gray;font-size: small' title='Contains HTML'>&nbsp;<i class='fa-brands fa-html5'></i></span>" if html_markup?(obj.value)
+    value.html_safe
   end
 
   # Literals are rendered as HTML, so line feeds in plain text would collapse into spaces.
@@ -94,9 +92,13 @@ module EntityHelper
   # tags control the layout).
   def with_visible_line_breaks(value)
     return value unless value.include?("\n")
-    return value if value.match?(%r{</?[a-z][^>]*>}i)
+    return value if html_markup?(value)
 
     value.strip.gsub(/\r?\n/, "<br>")
+  end
+
+  def html_markup?(value)
+    value.match?(%r{</?[a-z][^>]*>}i)
   end
 
  # Display RDF::URI as a link

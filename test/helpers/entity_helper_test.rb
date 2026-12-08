@@ -64,4 +64,18 @@ class EntityHelperTest < ActionView::TestCase
     assert_includes html, "<p>First</p>\n<p>Second</p>"
     refute_includes html, "<br>"
   end
+
+  test "display_literal shows an HTML icon after the language when the value contains HTML" do
+    literal = RDF::Literal.new("<p>Bonjour</p>", language: :fr)
+
+    html = display_literal(literal)
+
+    assert_match(/&nbsp;fr<\/span><span[^>]*title='Contains HTML'>&nbsp;<i class='fa-brands fa-html5'>/, html)
+  end
+
+  test "display_literal shows no HTML icon for plain text" do
+    literal = RDF::Literal.new("Bonjour", language: :fr)
+
+    refute_includes display_literal(literal), "fa-html5"
+  end
 end
