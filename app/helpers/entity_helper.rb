@@ -62,29 +62,47 @@ module EntityHelper
     elsif obj.value.starts_with?("<a href='/")
       "<span><a href='/#{ I18n.locale }/#{obj.value.split("<a href='/").last}<span>".html_safe
     else
+      html = html_markup?(obj.value)
+      toggle = html ? html_source_toggle : ""
       word_max = 30
       if obj.value.split.length > word_max
+        # The end of a clamped value is hidden until "Read more" is clicked, so the
+        # HTML source toggle goes next to that button instead of after the language.
         <<-HTML.html_safe
-          <div data-controller='read-more' data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'>
-            <span class='nebula-field' data-read-more-target='content'>
-              #{literal_with_lang(obj)}
-            </span>
-            <div class="d-flex justify-content-end">
+          <div data-controller='read-more#{" html-toggle" if html}' data-read-more-more-text-value='Read more ↓' data-read-more-less-text-value='Read less ↑'>
+            <span class='nebula-field' data-read-more-target='content'>#{literal_with_lang(obj)}</span>
+            <div class="d-flex justify-content-end align-items-center">
+              #{toggle}
               <button type='button' class='btn btn-outline' data-action='read-more#toggle'>Read more ↓</button>
             </div>
           </div>
         HTML
       else
-        "<span>#{literal_with_lang(obj)}</span>".html_safe
+        "<span#{" data-controller='html-toggle'" if html}>#{literal_with_lang(obj)}#{toggle}</span>".html_safe
       end
     end
   end
 
   def literal_with_lang(obj)
-    value = with_visible_line_breaks(obj.value)
+    value = literal_value(obj)
     value = "#{value}<span style='color:gray;font-size: small'>&nbsp;#{obj.language}</span>" if obj.language
-    value = "#{value}<span style='color:gray;font-size: small' title='Contains HTML'>&nbsp;<i class='fa-brands fa-html5'></i></span>" if html_markup?(obj.value)
     value.html_safe
+  end
+
+  # A value with HTML markup is shown rendered, with its escaped source alongside
+  # (hidden) for the html-toggle Stimulus controller to switch to.
+  def literal_value(obj)
+    return with_visible_line_breaks(obj.value) unless html_markup?(obj.value)
+
+    "<span data-html-toggle-target='rendered'>#{obj.value}</span>" \
+      "<span class='nebula-html-source' data-html-toggle-target='source' hidden>#{ERB::Util.html_escape(obj.value)}</span>"
+  end
+
+  def html_source_toggle
+    "<label class='form-check form-switch nebula-html-toggle' title='Show HTML source'>" \
+      "<input class='form-check-input' type='checkbox' role='switch' aria-label='Show HTML source' data-action='change->html-toggle#toggle'>" \
+      "<i class='fa-brands fa-html5'></i>" \
+      "</label>"
   end
 
   # Literals are rendered as HTML, so line feeds in plain text would collapse into spaces.

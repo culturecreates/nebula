@@ -65,17 +65,32 @@ class EntityHelperTest < ActionView::TestCase
     refute_includes html, "<br>"
   end
 
-  test "display_literal shows an HTML icon after the language when the value contains HTML" do
+  test "display_literal shows an HTML source toggle after the language when the value contains HTML" do
     literal = RDF::Literal.new("<p>Bonjour</p>", language: :fr)
 
     html = display_literal(literal)
 
-    assert_match(/&nbsp;fr<\/span><span[^>]*title='Contains HTML'>&nbsp;<i class='fa-brands fa-html5'>/, html)
+    assert_includes html, "<span data-controller='html-toggle'>"
+    assert_includes html, "<span data-html-toggle-target='rendered'><p>Bonjour</p></span>"
+    assert_includes html, "<span class='nebula-html-source' data-html-toggle-target='source' hidden>&lt;p&gt;Bonjour&lt;/p&gt;</span>"
+    assert_match(/&nbsp;fr<\/span><label class='form-check form-switch nebula-html-toggle'[^>]*><input [^>]*role='switch'.*?><i class='fa-brands fa-html5'>/, html)
   end
 
-  test "display_literal shows no HTML icon for plain text" do
+  test "display_literal puts the HTML source toggle next to Read more for long values" do
+    literal = RDF::Literal.new("<p>mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot</p>", language: :fr)
+
+    html = display_literal(literal)
+
+    assert_includes html, "data-controller='read-more html-toggle'"
+    assert_match(/<\/label>\s*<button [^>]*data-action='read-more#toggle'/, html)
+  end
+
+  test "display_literal shows no HTML source toggle for plain text" do
     literal = RDF::Literal.new("Bonjour", language: :fr)
 
-    refute_includes display_literal(literal), "fa-html5"
+    html = display_literal(literal)
+
+    refute_includes html, "fa-html5"
+    refute_includes html, "html-toggle"
   end
 end

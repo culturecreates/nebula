@@ -187,6 +187,33 @@ a:hover {
   line-clamp: var(--read-more-line-clamp, 3);
 }
 
+// Switch that shows a literal's HTML source instead of its rendered HTML
+.nebula-html-toggle.form-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 0;
+  margin: 0 0 0 0.5em;
+  padding-left: 0;
+  color: gray;
+  font-size: small;
+  vertical-align: middle;
+  cursor: pointer;
+
+  .form-check-input {
+    float: none;
+    margin: 0;
+    cursor: pointer;
+  }
+}
+
+.nebula-html-source {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.875em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 // Navbar logo and job status height
 .navbar-logo-height {
   height: 40px;
