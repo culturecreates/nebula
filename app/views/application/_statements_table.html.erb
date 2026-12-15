@@ -1,4 +1,5 @@
 <!-- Inputs: triples class RDF::Solutions, graph class RDF::Graph -->
+<!-- Optional: expand_described_uris, see _statement_objects -->
 <div class="meta">
   <%= render partial: "entity_errors",
   locals: {
@@ -20,7 +21,8 @@
           graph_name_uri: local_assigns[:graph_name_uri],
           triple_inverted: local_assigns[:triple_inverted],
           root_subject_ntriples: local_assigns[:root_subject_ntriples],
-          path_predicates: local_assigns[:path_predicates]
+          path_predicates: local_assigns[:path_predicates],
+          expand_described_uris: local_assigns[:expand_described_uris]
         } %>
         <div id='property-claims-div-<%= subject_predicate_hash %>' class="d-none">
           <turbo-frame

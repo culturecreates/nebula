@@ -1,12 +1,20 @@
 <!-- Inputs: triples = class RDF::Solutions, graph = class RDF::Graph -->
+<!-- Optional: expand_described_uris = true to show an IRI object's triples in graph, like a blank node's (one level only) -->
 <div class="statement-objects">
     <% triples.each do |triple| %>
       <% setup_action(triple.object, triple.predicate) %>
+      <% described_uri_triples = local_assigns[:expand_described_uris] && triple.object.uri? ? graph.query([triple.object, nil, nil]) : [] %>
       <div class="statement-object">
         <div class="d-flex justify-content-between align-items-start gap-2">
           <div class="w-100 overflow-hidden">
             <% if triple.object.statement? %>
               <%= display_object(triple.object) %>
+            <% elsif described_uri_triples.count > 0 %>
+              <%= display_object(triple.object) %>
+              <%= render partial: "statements_table", locals: {
+                triples: described_uri_triples,
+                graph: graph,
+              } %>
             <% elsif triple.object.node? %>
               <% trips = graph.query([triple.object, nil, nil]) %>
               <% if trips.count > 0 %>

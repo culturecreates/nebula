@@ -39,6 +39,9 @@
     locals: {
       triples: @entity.graph.query([RDF.URI(@entity.entity_uri), nil, nil]),
       graph: @entity.graph,
+      # A node the preview names with an IRI, such as a VirtualLocation genid, is not in the
+      # knowledge graph until minting, so show its data from the preview instead of a card
+      expand_described_uris: true,
     } %>
     <div
       data-controller="validation"
